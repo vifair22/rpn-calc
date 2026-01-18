@@ -1,12 +1,23 @@
+use std::str::FromStr;
 use std::sync::Mutex;
 
+use num_bigint::BigInt;
+use rust_decimal::prelude::{FromPrimitive, ToPrimitive};
+use rust_decimal::Decimal;
+
 struct AppState {
-    stack: Mutex<Vec<f64>>,
+    stack: Mutex<Vec<Decimal>>,
 }
 
-fn binary_op<F>(state: &AppState, op_name: &str, op: F) -> Result<Vec<f64>, String>
+#[derive(serde::Serialize)]
+struct PopResult {
+    stack: Vec<String>,
+    value: Option<String>,
+}
+
+fn binary_op<F>(state: &AppState, op_name: &str, op: F) -> Result<Vec<String>, String>
 where
-    F: FnOnce(f64, f64) -> Result<f64, String>,
+    F: FnOnce(Decimal, Decimal) -> Result<Decimal, String>,
 {
     let mut stack = state
         .stack
@@ -15,75 +26,206 @@ where
     if stack.len() < 2 {
         return Err(format!("need at least two values for {}", op_name));
     }
-    let b = stack.pop().expect("checked len");
-    let a = stack.pop().expect("checked len");
+    let a = stack[stack.len() - 2];
+    let b = stack[stack.len() - 1];
     let result = op(a, b)?;
+    stack.pop();
+    stack.pop();
     stack.push(result);
-    Ok(stack.clone())
+    Ok(stack.iter().map(|value| value.normalize().to_string()).collect())
+}
+
+fn unary_op<F>(state: &AppState, op_name: &str, op: F) -> Result<Vec<String>, String>
+where
+    F: FnOnce(Decimal) -> Result<Decimal, String>,
+{
+    let mut stack = state
+        .stack
+        .lock()
+        .map_err(|_| "stack lock poisoned".to_string())?;
+    if stack.is_empty() {
+        return Err(format!("need at least one value for {}", op_name));
+    }
+    let value = stack[stack.len() - 1];
+    let result = op(value)?;
+    stack.pop();
+    stack.push(result);
+    Ok(stack.iter().map(|value| value.normalize().to_string()).collect())
+}
+
+fn pow_decimal_int(base: Decimal, exp: i64) -> Result<Decimal, String> {
+    if exp == 0 {
+        return Ok(Decimal::ONE);
+    }
+    if exp < 0 {
+        if base.is_zero() {
+            return Err("division by zero".to_string());
+        }
+        let denom = pow_decimal_int(base, -exp)?;
+        return Decimal::ONE
+            .checked_div(denom)
+            .ok_or_else(|| "overflow".to_string());
+    }
+    if base.scale() == 0 {
+        if let Some(base_int) = base.to_i128() {
+            let exp_u32 = u32::try_from(exp).map_err(|_| "exponent out of range".to_string())?;
+            let big = BigInt::from(base_int).pow(exp_u32);
+            let value = Decimal::from_str(&big.to_string())
+                .map_err(|_| "overflow".to_string())?;
+            return Ok(value);
+        }
+    }
+    let mut result = Decimal::ONE;
+    let mut power = base;
+    let mut exponent = exp;
+    while exponent > 0 {
+        if exponent % 2 == 1 {
+            result = result
+                .checked_mul(power)
+                .ok_or_else(|| "overflow".to_string())?;
+        }
+        power = power
+            .checked_mul(power)
+            .ok_or_else(|| "overflow".to_string())?;
+        exponent /= 2;
+    }
+    Ok(result)
 }
 
 #[tauri::command]
-fn push(value: String, state: tauri::State<AppState>) -> Result<Vec<f64>, String> {
+fn push(value: String, state: tauri::State<AppState>) -> Result<Vec<String>, String> {
     let trimmed = value.trim();
     if trimmed.is_empty() {
         return Err("value is required".to_string());
     }
-    let parsed = trimmed
-        .parse::<f64>()
-        .map_err(|_| "invalid number".to_string())?;
+    let parsed = Decimal::from_str(trimmed).map_err(|_| {
+        if trimmed.len() > 29 {
+            "number too large".to_string()
+        } else {
+            "invalid number".to_string()
+        }
+    })?;
     let mut stack = state
         .stack
         .lock()
         .map_err(|_| "stack lock poisoned".to_string())?;
     stack.push(parsed);
-    Ok(stack.clone())
+    Ok(stack.iter().map(|value| value.normalize().to_string()).collect())
 }
 
 #[tauri::command]
-fn pop(state: tauri::State<AppState>) -> Result<Vec<f64>, String> {
+fn pop(state: tauri::State<AppState>) -> Result<PopResult, String> {
     let mut stack = state
         .stack
         .lock()
         .map_err(|_| "stack lock poisoned".to_string())?;
-    stack.pop();
-    Ok(stack.clone())
+    let value = stack.pop();
+    Ok(PopResult {
+        stack: stack.iter().map(|value| value.normalize().to_string()).collect(),
+        value: value.map(|value| value.normalize().to_string()),
+    })
 }
 
 #[tauri::command]
-fn clear(state: tauri::State<AppState>) -> Result<Vec<f64>, String> {
+fn clear(state: tauri::State<AppState>) -> Result<Vec<String>, String> {
     let mut stack = state
         .stack
         .lock()
         .map_err(|_| "stack lock poisoned".to_string())?;
     stack.clear();
-    Ok(stack.clone())
+    Ok(Vec::new())
 }
 
 #[tauri::command]
-fn apply(op: String, state: tauri::State<AppState>) -> Result<Vec<f64>, String> {
+fn apply(op: String, state: tauri::State<AppState>) -> Result<Vec<String>, String> {
     match op.as_str() {
-        "+" => binary_op(&state, "addition", |a, b| Ok(a + b)),
-        "-" => binary_op(&state, "subtraction", |a, b| Ok(a - b)),
-        "*" => binary_op(&state, "multiplication", |a, b| Ok(a * b)),
+        "+" => binary_op(&state, "addition", |a, b| {
+            a.checked_add(b).ok_or_else(|| "overflow".to_string())
+        }),
+        "-" => binary_op(&state, "subtraction", |a, b| {
+            a.checked_sub(b).ok_or_else(|| "overflow".to_string())
+        }),
+        "*" => binary_op(&state, "multiplication", |a, b| {
+            a.checked_mul(b).ok_or_else(|| "overflow".to_string())
+        }),
         "/" => binary_op(&state, "division", |a, b| {
-            if b == 0.0 {
+            if b.is_zero() {
                 Err("division by zero".to_string())
             } else {
-                Ok(a / b)
+                a.checked_div(b).ok_or_else(|| "overflow".to_string())
             }
+        }),
+        "%" => binary_op(&state, "modulo", |a, b| {
+            if b.is_zero() {
+                Err("division by zero".to_string())
+            } else {
+                a.checked_rem(b).ok_or_else(|| "overflow".to_string())
+            }
+        }),
+        "pow" => binary_op(&state, "power", |a, b| {
+            let Some(exp) = b.to_i64() else {
+                return Err("exponent must be integer".to_string());
+            };
+            let exp_decimal = Decimal::from_i64(exp).ok_or("exponent out of range".to_string())?;
+            if exp_decimal != b {
+                return Err("exponent must be integer".to_string());
+            }
+            pow_decimal_int(a, exp)
         }),
         _ => Err("unknown operator".to_string()),
     }
+}
+
+#[tauri::command]
+fn unary(op: String, state: tauri::State<AppState>) -> Result<Vec<String>, String> {
+    match op.as_str() {
+        "inv" => unary_op(&state, "reciprocal", |value| {
+            if value.is_zero() {
+                Err("division by zero".to_string())
+            } else {
+                Decimal::ONE
+                    .checked_div(value)
+                    .ok_or_else(|| "overflow".to_string())
+            }
+        }),
+        "sqr" => unary_op(&state, "square", |value| {
+            value
+                .checked_mul(value)
+                .ok_or_else(|| "overflow".to_string())
+        }),
+        "abs" => unary_op(&state, "absolute", |value| Ok(value.abs())),
+        "neg" => unary_op(&state, "negate", |value| {
+            Decimal::ZERO
+                .checked_sub(value)
+                .ok_or_else(|| "overflow".to_string())
+        }),
+        _ => Err("unknown operator".to_string()),
+    }
+}
+
+#[tauri::command]
+fn swap(state: tauri::State<AppState>) -> Result<Vec<String>, String> {
+    let mut stack = state
+        .stack
+        .lock()
+        .map_err(|_| "stack lock poisoned".to_string())?;
+    if stack.len() < 2 {
+        return Err("need at least two values to swap".to_string());
+    }
+    let len = stack.len();
+    stack.swap(len - 1, len - 2);
+    Ok(stack.iter().map(|value| value.normalize().to_string()).collect())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_store::Builder::new().build())
         .manage(AppState {
             stack: Mutex::new(Vec::new()),
         })
-        .invoke_handler(tauri::generate_handler![push, pop, clear, apply])
+        .invoke_handler(tauri::generate_handler![push, pop, clear, apply, swap, unary])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
