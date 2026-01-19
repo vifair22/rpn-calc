@@ -3,6 +3,7 @@
   "app": {
     "windows": [
       {
+        "label": "main",
         "devtools": true
       }
     ]

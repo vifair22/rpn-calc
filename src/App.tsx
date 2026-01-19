@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Store } from "@tauri-apps/plugin-store";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./App.css";
+import packageJson from "../package.json";
 
 function App() {
+  const releasesUrl = "https://git.airies.net/vifair22/rpn-calc/-/releases";
   const [stack, setStack] = useState<string[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -22,8 +25,10 @@ function App() {
   const deleteArmedRef = useRef(false);
   const deleteTimerRef = useRef<number | null>(null);
   const caretTimerRef = useRef<number | null>(null);
+  const stackBoxRef = useRef<HTMLDivElement | null>(null);
   const settingsStoreRef = useRef<Store | null>(null);
   const settingsLoadedRef = useRef(false);
+  type UpdateStatus = { level: string; message: string };
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -133,6 +138,25 @@ function App() {
   }, [appendInput, applyOp, backspaceInput, clearEntry, inputValue, pushValue, view]);
 
   useEffect(() => {
+    const unlistenPromise = listen<UpdateStatus>("update_status", (event) => {
+      const { level, message } = event.payload;
+      const prefix = "[update]";
+      if (level === "warning") {
+        console.warn(prefix, message);
+        return;
+      }
+      if (level === "error") {
+        console.error(prefix, message);
+        return;
+      }
+      console.info(prefix, message);
+    });
+    return () => {
+      void unlistenPromise.then((unlisten) => unlisten());
+    };
+  }, []);
+
+  useEffect(() => {
     inputRef.current = inputValue;
     if (cursorRef.current > inputValue.length) {
       setCursorIndex(inputValue.length);
@@ -208,6 +232,15 @@ function App() {
     }, 2500);
     return () => window.clearTimeout(timer);
   }, [error]);
+
+  useEffect(() => {
+    const stackBox = stackBoxRef.current;
+    if (!stackBox) {
+      return;
+    }
+    stackBox.scrollTop = stackBox.scrollHeight;
+  }, [stack]);
+
 
   useEffect(() => {
     let store: Store | null = null;
@@ -594,7 +627,8 @@ function App() {
       "need at least two values for power": "Need 2 values",
       "need at least one value for reciprocal": "Need 1 value",
       "need at least one value for square": "Need 1 value",
-      "need at least one value for absolute": "Need 1 value",
+      "need at least one value for square root": "Need 1 value",
+      "square root of negative": "Invalid",
       "need at least one value for negate": "Need 1 value",
       "exponent must be integer": "Int exponent",
       "exponent out of range": "Exponent range",
@@ -814,6 +848,9 @@ function App() {
             </div>
             <div className="settings-credits">
               <span>© 2026 Vincent Fairfield</span>
+              <a href={releasesUrl} target="_blank" rel="noreferrer">
+                v{packageJson.version}
+              </a>
               <a
                 href="https://git.airies.net/vifair22/rpn-calc"
                 target="_blank"
@@ -825,7 +862,7 @@ function App() {
           </section>
         ) : (
           <section className="content">
-            <div className="stack-box">
+            <div className="stack-box" ref={stackBoxRef}>
               {stack.length === 0 ? (
                 <div className="stack-empty">Stack is empty.</div>
               ) : (
@@ -877,8 +914,8 @@ function App() {
                 <button type="button" className="key op" onClick={() => applyUnary("sqr")}>
                   x^2
                 </button>
-                <button type="button" className="key op" onClick={() => applyUnary("abs")}>
-                  abs
+                <button type="button" className="key op" onClick={() => applyUnary("sqrt")}>
+                  sqrt
                 </button>
                 <button type="button" className="key op" onClick={() => applyOp("pow")}>
                   y^x

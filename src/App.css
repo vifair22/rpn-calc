@@ -217,22 +217,31 @@ body {
   padding: 4px 5px;
   border: 1px solid var(--color-border-warm);
   min-height: calc(4 * 28px + 20px);
-  max-height: calc(4 * 28px + 20px);
-  overflow-y: auto;
+  height: calc(4 * 28px + 20px);
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.stack-box::-webkit-scrollbar {
+  width: 0;
+  height: 0;
 }
 
 .stack-empty {
   color: var(--color-text-subtle);
   text-align: right;
+  margin-top: auto;
 }
 
 .stack-lines {
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
   gap: 0;
+  margin-top: auto;
 }
 
 .stack-line {

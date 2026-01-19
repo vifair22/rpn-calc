@@ -1,7 +1,50 @@
-# Tauri + React + Typescript
+# RPN Calc
 
-This template should help get you started developing with Tauri, React and Typescript in Vite.
+Desktop RPN calculator built with Tauri, React, and Rust. It keeps a numeric stack, supports fixed-decimal display settings, and persists preferences locally.
 
-## Recommended IDE Setup
+## Features
 
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+- RPN stack operations: push, pop, swap, clear
+- Arithmetic: add, subtract, multiply, divide, modulo, power
+- Unary ops: reciprocal, square, square root, negate
+- Fixed decimal display (0-8) or auto
+- Theme: system, light, dark
+- Startup update check against GitLab releases (semver tags)
+
+## Controls
+
+- Digits: `0-9`
+- Decimal point: `.`
+- Push: `Enter`
+- Pop: `Pop` button
+- Swap: `S`
+- Toggle sign: `N`
+- Clear entry: `Delete` (press twice to clear stack)
+- Backspace: `Backspace`
+- Operators: `+ - * / %`
+- Power: `y^x` button
+- Unary: `1/x`, `x^2`, `sqrt`, `+/-`
+
+## Development
+
+```bash
+bun install
+bun run tauri dev
+```
+
+## Build
+
+```bash
+bun run tauri build
+```
+
+## Update Checks
+
+The app checks for updates at startup by calling the GitLab Releases API for
+`https://git.airies.net/vifair22/rpn-calc`. Releases should use semver tags like
+`v0.1.1` or `0.1.1`. When a newer version is found, the app prompts to open the
+releases page.
+
+## Tooling
+
+- VS Code + Tauri extension + rust-analyzer recommended

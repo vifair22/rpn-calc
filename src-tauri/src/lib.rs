@@ -3,7 +3,25 @@ use std::sync::Mutex;
 
 use num_bigint::BigInt;
 use rust_decimal::prelude::{FromPrimitive, ToPrimitive};
-use rust_decimal::Decimal;
+use rust_decimal::{Decimal, MathematicalOps};
+use serde::{Deserialize, Serialize};
+use tauri::{Emitter, Manager};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+
+const GITLAB_BASE: &str = "https://git.airies.net";
+const GITLAB_PROJECT: &str = "vifair22%2Frpn-calc";
+const RELEASES_URL: &str = "https://git.airies.net/vifair22/rpn-calc/-/releases";
+
+#[derive(Deserialize)]
+struct Release {
+    tag_name: String,
+}
+
+#[derive(Serialize, Clone)]
+struct UpdateStatus {
+    level: String,
+    message: String,
+}
 
 struct AppState {
     stack: Mutex<Vec<Decimal>>,
@@ -193,7 +211,15 @@ fn unary(op: String, state: tauri::State<AppState>) -> Result<Vec<String>, Strin
                 .checked_mul(value)
                 .ok_or_else(|| "overflow".to_string())
         }),
-        "abs" => unary_op(&state, "absolute", |value| Ok(value.abs())),
+        "sqrt" => unary_op(&state, "square root", |value| {
+            if value.is_sign_negative() {
+                Err("square root of negative".to_string())
+            } else {
+                value
+                    .sqrt()
+                    .ok_or_else(|| "overflow".to_string())
+            }
+        }),
         "neg" => unary_op(&state, "negate", |value| {
             Decimal::ZERO
                 .checked_sub(value)
@@ -220,12 +246,130 @@ fn swap(state: tauri::State<AppState>) -> Result<Vec<String>, String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::new().build())
+        .setup(|app| {
+            if let Some(window) = app.get_webview_window("main") {
+                let window = window.clone();
+                tauri::async_runtime::spawn(async move {
+                    check_for_app_update(window).await;
+                });
+            }
+            Ok(())
+        })
         .manage(AppState {
             stack: Mutex::new(Vec::new()),
         })
         .invoke_handler(tauri::generate_handler![push, pop, clear, apply, swap, unary])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+async fn check_for_app_update(window: tauri::WebviewWindow) {
+    let _ = window.emit(
+        "update_status",
+        UpdateStatus {
+            level: "info".to_string(),
+            message: "Checking for updates...".to_string(),
+        },
+    );
+    let api_url = format!(
+        "{}/api/v4/projects/{}/releases",
+        GITLAB_BASE, GITLAB_PROJECT
+    );
+    let client = reqwest::Client::new();
+    let releases: Vec<Release> = match client.get(api_url).send().await {
+        Ok(resp) => match resp.error_for_status() {
+            Ok(ok) => match ok.json().await {
+                Ok(list) => list,
+                Err(_) => {
+                    let _ = window.emit(
+                        "update_status",
+                        UpdateStatus {
+                            level: "warning".to_string(),
+                            message: "Update check failed.".to_string(),
+                        },
+                    );
+                    return;
+                }
+            },
+            Err(_) => {
+                let _ = window.emit(
+                    "update_status",
+                    UpdateStatus {
+                        level: "warning".to_string(),
+                        message: "Update check failed.".to_string(),
+                    },
+                );
+                return;
+            }
+        },
+        Err(_) => {
+            let _ = window.emit(
+                "update_status",
+                UpdateStatus {
+                    level: "warning".to_string(),
+                    message: "Update check failed.".to_string(),
+                },
+            );
+            return;
+        }
+    };
+
+    let Some(latest) = releases.first() else {
+        let _ = window.emit(
+            "update_status",
+            UpdateStatus {
+                level: "warning".to_string(),
+                message: "No releases found.".to_string(),
+            },
+        );
+        return;
+    };
+
+    let remote = semver::Version::parse(latest.tag_name.trim_start_matches('v'))
+        .unwrap_or_else(|_| semver::Version::new(0, 0, 0));
+    let local = semver::Version::parse(env!("CARGO_PKG_VERSION"))
+        .unwrap_or_else(|_| semver::Version::new(0, 0, 0));
+
+    if remote <= local {
+        let _ = window.emit(
+            "update_status",
+            UpdateStatus {
+                level: "success".to_string(),
+                message: format!("Up to date ({})", latest.tag_name),
+            },
+        );
+        return;
+    }
+
+    let _ = window.emit(
+        "update_status",
+        UpdateStatus {
+            level: "info".to_string(),
+            message: format!("New version {} available.", latest.tag_name),
+        },
+    );
+    let proceed = window
+        .dialog()
+        .message(&format!(
+            "Version {} is available. Would you like to update now?",
+            latest.tag_name
+        ))
+        .title("Update Available")
+        .buttons(MessageDialogButtons::YesNo)
+        .blocking_show();
+
+    if proceed {
+        let _ = window.emit(
+            "update_status",
+            UpdateStatus {
+                level: "info".to_string(),
+                message: "Opening releases page...".to_string(),
+            },
+        );
+        let _ = webbrowser::open(RELEASES_URL);
+        let _ = window.close();
+    }
 }
