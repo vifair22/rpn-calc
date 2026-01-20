@@ -364,7 +364,7 @@ function App() {
     if (next === "." && current.includes(".")) {
       return;
     }
-    if (current.length >= 18) {
+    if (next >= "0" && next <= "9" && countDigits(current) >= 29) {
       return;
     }
     const insertIndex = Math.min(cursor, current.length);
@@ -374,6 +374,16 @@ function App() {
     const nextCursor = insertIndex + 1;
     cursorRef.current = nextCursor;
     setCursorIndex(nextCursor);
+  }
+
+  function countDigits(value: string) {
+    let count = 0;
+    for (const ch of value) {
+      if (ch >= "0" && ch <= "9") {
+        count += 1;
+      }
+    }
+    return count;
   }
 
   function backspaceInput() {
