@@ -91,6 +91,10 @@ body {
   overflow: hidden;
 }
 
+:root[data-platform="macos"] .window-bar {
+  display: none;
+}
+
 .app-shell {
   min-height: 100vh;
   height: 100%;

@@ -1,0 +1,15 @@
+{
+  "app": {
+    "windows": [
+      {
+        "title": "RPN Calculator",
+        "width": 360,
+        "height": 575,
+        "minWidth": 360,
+        "minHeight": 575,
+        "resizable": false,
+        "decorations": true
+      }
+    ]
+  }
+}

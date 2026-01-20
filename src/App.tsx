@@ -167,6 +167,15 @@ function App() {
   }, [inputValue]);
 
   useEffect(() => {
+    const platform = navigator.userAgent ?? "";
+    if (platform.includes("Mac")) {
+      document.documentElement.dataset.platform = "macos";
+    } else {
+      delete document.documentElement.dataset.platform;
+    }
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     const fontSet = document.fonts;
     const timeoutId = window.setTimeout(() => {
@@ -806,27 +815,25 @@ function App() {
 
   return (
     <div className={`app-shell${fontsReady ? "" : " app-loading"}`}>
-      <div className="window-bar" onMouseDown={handleDragStart}>
-        <div className="window-drag" data-tauri-drag-region>
-          <span className="window-title">RPN Calc</span>
+      {(
+        <div className="window-bar" onMouseDown={handleDragStart}>
+          <div className="window-drag" data-tauri-drag-region>
+            <span className="window-title">RPN Calc</span>
+          </div>
+          <div className="window-controls" onMouseDown={(event) => event.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => appWindow.minimize()}
+              aria-label="Minimize"
+            >
+              <span className="window-icon">remove</span>
+            </button>
+            <button type="button" onClick={() => appWindow.close()} aria-label="Close">
+              <span className="window-icon">close</span>
+            </button>
+          </div>
         </div>
-        <div className="window-controls" onMouseDown={(event) => event.stopPropagation()}>
-          <button
-            type="button"
-            onClick={() => appWindow.minimize()}
-            aria-label="Minimize"
-          >
-            <span className="window-icon">remove</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => appWindow.close()}
-            aria-label="Close"
-          >
-            <span className="window-icon">close</span>
-          </button>
-        </div>
-      </div>
+      )}
 
       <main className="container">
         {view === "settings" ? (
