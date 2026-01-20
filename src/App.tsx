@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Store } from "@tauri-apps/plugin-store";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -18,8 +18,11 @@ function App() {
   const [cursorIndex, setCursorIndex] = useState(0);
   const [caretSteady, setCaretSteady] = useState(false);
   const [fontsReady, setFontsReady] = useState(false);
+  const [displayFontSize, setDisplayFontSize] = useState(3.3);
   const inputRef = useRef("");
   const cursorRef = useRef(0);
+  const displayValueRef = useRef<HTMLDivElement | null>(null);
+  const shrinkMarkersRef = useRef<Array<{ count: number; hasSign: boolean }>>([]);
   const appWindow = getCurrentWindow();
   type PopResult = { stack: string[]; value: string | null };
   const deleteArmedRef = useRef(false);
@@ -676,6 +679,57 @@ function App() {
     return trimmed;
   }
 
+  function getDisplayMetrics(value: string) {
+    if (!value) {
+      return { count: 0, hasSign: false };
+    }
+    const hasSign = value.startsWith("-") || value.startsWith("+");
+    let normalized = value;
+    if (hasSign) {
+      normalized = normalized.slice(1);
+    }
+    return { count: normalized.split(".").join("").length, hasSign };
+  }
+
+  useLayoutEffect(() => {
+    if (!fontsReady) {
+      return;
+    }
+    const el = displayValueRef.current;
+    if (!el) {
+      return;
+    }
+    const baseFontSize = 3.3;
+    const minFontSize = 0.9;
+    const fontStep = 0.1;
+    const { count: currentCount, hasSign: currentHasSign } = getDisplayMetrics(displayValue);
+    const markers = shrinkMarkersRef.current;
+    let nextFontSize = displayFontSize;
+
+    while (markers.length && nextFontSize < baseFontSize) {
+      const lastMarker = markers[markers.length - 1];
+      const canGrow =
+        currentCount < lastMarker.count ||
+        (currentCount === lastMarker.count && lastMarker.hasSign && !currentHasSign);
+      if (!canGrow) {
+        break;
+      }
+      markers.pop();
+      nextFontSize = Math.min(baseFontSize, Number((nextFontSize + fontStep).toFixed(2)));
+    }
+
+    el.style.fontSize = `${nextFontSize}rem`;
+    while (el.scrollWidth > el.clientWidth && nextFontSize > minFontSize) {
+      markers.push({ count: currentCount, hasSign: currentHasSign });
+      nextFontSize = Math.max(minFontSize, Number((nextFontSize - fontStep).toFixed(2)));
+      el.style.fontSize = `${nextFontSize}rem`;
+    }
+
+    if (nextFontSize !== displayFontSize) {
+      setDisplayFontSize(nextFontSize);
+    }
+  }, [displayValue, displayFontSize, fontsReady]);
+
   function formatStackValue(raw: string) {
     if (fixedDecimals !== null) {
       return formatFixed(raw, fixedDecimals);
@@ -891,7 +945,11 @@ function App() {
                 <div className={`display-label${error ? " display-label-error" : ""}`}>
                   {displayLabel}
                 </div>
-                <div className={`display-value${error ? " display-error" : ""}`}>
+                <div
+                  className={`display-value${error ? " display-error" : ""}`}
+                  ref={displayValueRef}
+                  style={{ fontSize: `${displayFontSize}rem` }}
+                >
                   <span className={`display-left${caretSteady ? " caret-steady" : ""}`}>
                     {displayValue.slice(0, caretIndex) || "\u00a0"}
                   </span>
