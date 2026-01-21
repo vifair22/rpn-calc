@@ -8,7 +8,8 @@
         "minWidth": 360,
         "minHeight": 580,
         "resizable": false,
-        "decorations": false
+        "decorations": false,
+        "visible": false
       }
     ]
   }

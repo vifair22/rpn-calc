@@ -10,6 +10,12 @@
     "frontendDist": "../dist"
   },
   "app": {
+    "windows": [
+      {
+        "label": "main",
+        "visible": false
+      }
+    ],
     "security": {
       "csp": null
     }

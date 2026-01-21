@@ -19,9 +19,14 @@ function App() {
   const [caretSteady, setCaretSteady] = useState(false);
   const [fontsReady, setFontsReady] = useState(false);
   const [displayFontSize, setDisplayFontSize] = useState(3.3);
+  const [showContent, setShowContent] = useState(false);
+  const [splashReady, setSplashReady] = useState(false);
+  const isDev = import.meta.env.DEV;
   const inputRef = useRef("");
   const cursorRef = useRef(0);
   const displayValueRef = useRef<HTMLDivElement | null>(null);
+  const contextTargetRef = useRef<"entry" | "stack" | null>(null);
+  const contextSelectionRef = useRef<{ text: string; start: number; end: number } | null>(null);
   const shrinkMarkersRef = useRef<Array<{ count: number; hasSign: boolean }>>([]);
   const appWindow = getCurrentWindow();
   type PopResult = { stack: string[]; value: string | null };
@@ -35,6 +40,16 @@ function App() {
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
+      if (!isDev) {
+        const isReloadKey =
+          event.key === "F5" ||
+          ((event.ctrlKey || event.metaKey) &&
+            (event.key === "r" || event.key === "R"));
+        if (isReloadKey) {
+          event.preventDefault();
+          return;
+        }
+      }
       if (event.metaKey || event.ctrlKey || event.altKey) {
         return;
       }
@@ -138,7 +153,7 @@ function App() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [appendInput, applyOp, backspaceInput, clearEntry, inputValue, pushValue, view]);
+  }, [appendInput, applyOp, backspaceInput, clearEntry, inputValue, pushValue, view, isDev]);
 
   useEffect(() => {
     const unlistenPromise = listen<UpdateStatus>("update_status", (event) => {
@@ -211,8 +226,46 @@ function App() {
     if (!fontsReady) {
       return;
     }
+    const timer = window.setTimeout(() => {
+      setShowContent(true);
+    }, 100);
+    return () => window.clearTimeout(timer);
+  }, [fontsReady]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const img = new Image();
+    const ready = () => {
+      if (!cancelled) {
+        setSplashReady(true);
+      }
+    };
+    img.onload = ready;
+    img.onerror = ready;
+    img.src = "/app-icon.png";
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!splashReady) {
+      return;
+    }
     void appWindow.show();
-  }, [appWindow, fontsReady]);
+  }, [appWindow, splashReady]);
+
+  useEffect(() => {
+    if (isDev) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (!showContent) {
+        void appWindow.close();
+      }
+    }, 30000);
+    return () => window.clearTimeout(timer);
+  }, [appWindow, isDev, showContent]);
 
   useEffect(() => {
     cursorRef.current = cursorIndex;
@@ -384,6 +437,47 @@ function App() {
     inputRef.current = updated;
     setInputValue(updated);
     const nextCursor = insertIndex + 1;
+    cursorRef.current = nextCursor;
+    setCursorIndex(nextCursor);
+  }
+
+  function insertText(text: string) {
+    let current = inputRef.current;
+    let cursor = cursorRef.current;
+    let allowMinus = cursor === 0 && !current.startsWith("-");
+    let hasDot = current.includes(".");
+    let remainingDigits = 29 - countDigits(current);
+    let insert = "";
+
+    for (const ch of text) {
+      if (ch >= "0" && ch <= "9") {
+        if (remainingDigits <= 0) {
+          continue;
+        }
+        insert += ch;
+        remainingDigits -= 1;
+        continue;
+      }
+      if (ch === "." && !hasDot) {
+        insert += ch;
+        hasDot = true;
+        continue;
+      }
+      if (ch === "-" && allowMinus) {
+        current = `-${current}`;
+        cursor += 1;
+        allowMinus = false;
+      }
+    }
+
+    if (!insert && current === inputRef.current && cursor === cursorRef.current) {
+      return;
+    }
+
+    const updated = `${current.slice(0, cursor)}${insert}${current.slice(cursor)}`;
+    inputRef.current = updated;
+    setInputValue(updated);
+    const nextCursor = cursor + insert.length;
     cursorRef.current = nextCursor;
     setCursorIndex(nextCursor);
   }
@@ -813,8 +907,188 @@ function App() {
     appWindow.startDragging();
   }
 
+  function getEntrySelection() {
+    const selection = window.getSelection();
+    if (!selection || selection.rangeCount === 0) {
+      return null;
+    }
+    const range = selection.getRangeAt(0);
+    const container = displayValueRef.current;
+    if (!container) {
+      return null;
+    }
+    if (
+      !container.contains(range.startContainer) ||
+      !container.contains(range.endContainer)
+    ) {
+      return null;
+    }
+    if (!displayValue) {
+      return null;
+    }
+    const startRange = document.createRange();
+    startRange.selectNodeContents(container);
+    startRange.setEnd(range.startContainer, range.startOffset);
+    const start = startRange.toString().replace(/\u00a0/g, "").length;
+
+    const endRange = document.createRange();
+    endRange.selectNodeContents(container);
+    endRange.setEnd(range.endContainer, range.endOffset);
+    const end = endRange.toString().replace(/\u00a0/g, "").length;
+
+    const [from, to] = start <= end ? [start, end] : [end, start];
+    if (from === to) {
+      return null;
+    }
+    const text = displayValue.slice(from, to);
+    if (!text) {
+      return null;
+    }
+    return { start: from, end: to, text };
+  }
+
+  async function handleContextMenu(
+    mode: "entry" | "stack",
+    event: React.MouseEvent<HTMLElement>
+  ) {
+    if (isDev) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+
+    contextTargetRef.current = mode;
+    let canCopy = false;
+    let canCut = false;
+    let canPaste = false;
+
+    if (mode === "entry") {
+      const selection = getEntrySelection();
+      contextSelectionRef.current = selection;
+      if (selection) {
+        canCopy = true;
+        canCut = true;
+      }
+      try {
+        const clipboardText = await navigator.clipboard.readText();
+        canPaste = clipboardText.trim().length > 0;
+      } catch {
+        canPaste = false;
+      }
+    } else {
+      const selection = window.getSelection();
+      let text = "";
+      if (selection && selection.rangeCount > 0) {
+        const range = selection.getRangeAt(0);
+        const stackBox = stackBoxRef.current;
+        if (
+          stackBox &&
+          stackBox.contains(range.startContainer) &&
+          stackBox.contains(range.endContainer)
+        ) {
+          text = selection.toString().trim();
+        }
+      }
+      contextSelectionRef.current = text
+        ? { text, start: 0, end: text.length }
+        : null;
+      canCopy = text.length > 0;
+      canCut = false;
+      canPaste = false;
+    }
+
+    await invoke("show_context_menu", {
+      x: event.clientX,
+      y: event.clientY,
+      canCut,
+      canCopy,
+      canPaste,
+    });
+  }
+
+  async function handleContextMenuAction(action: string) {
+    const target = contextTargetRef.current;
+    const selection = contextSelectionRef.current;
+    if (target === "stack") {
+      if (action === "copy" && selection?.text) {
+        try {
+          await navigator.clipboard.writeText(selection.text);
+        } catch {
+          // Ignore clipboard errors.
+        }
+      }
+      return;
+    }
+
+    if (target !== "entry") {
+      return;
+    }
+
+    if (action === "copy" && selection?.text) {
+      try {
+        await navigator.clipboard.writeText(selection.text);
+      } catch {
+        // Ignore clipboard errors.
+      }
+      return;
+    }
+
+    if (action === "cut" && selection?.text) {
+      try {
+        await navigator.clipboard.writeText(selection.text);
+      } catch {
+        // Ignore clipboard errors.
+      }
+      const current = inputRef.current;
+      const updated = `${current.slice(0, selection.start)}${current.slice(selection.end)}`;
+      inputRef.current = updated;
+      setInputValue(updated);
+      cursorRef.current = selection.start;
+      setCursorIndex(selection.start);
+      window.getSelection()?.removeAllRanges();
+      return;
+    }
+
+    if (action === "paste") {
+      try {
+        const clipboardText = await navigator.clipboard.readText();
+        if (clipboardText.trim().length === 0) {
+          return;
+        }
+        insertText(clipboardText);
+      } catch {
+        // Ignore clipboard errors.
+      }
+    }
+  }
+
+  useEffect(() => {
+    if (isDev) {
+      return;
+    }
+    const unlistenPromise = listen<string>("context_menu_action", (event) => {
+      void handleContextMenuAction(event.payload);
+    });
+    return () => {
+      void unlistenPromise.then((unlisten) => unlisten());
+    };
+  }, [isDev]);
+
   return (
-    <div className={`app-shell${fontsReady ? "" : " app-loading"}`}>
+    <div
+      className={`app-shell${showContent ? "" : " app-loading"}`}
+      onContextMenu={(event) => {
+        if (!isDev) {
+          event.preventDefault();
+        }
+      }}
+    >
+      {!showContent && (
+        <div className="app-loader" aria-hidden="true">
+          <img src="/app-icon.png" alt="" />
+        </div>
+      )}
+      <div className="app-content">
       {(
         <div className="window-bar" onMouseDown={handleDragStart}>
           <div className="window-drag" data-tauri-drag-region>
@@ -933,7 +1207,15 @@ function App() {
           </section>
         ) : (
           <section className="content">
-            <div className="stack-box" ref={stackBoxRef}>
+            <div
+              className="stack-box"
+              ref={stackBoxRef}
+              onContextMenu={(event) => {
+                if (!isDev) {
+                  void handleContextMenu("stack", event);
+                }
+              }}
+            >
               {stack.length === 0 ? (
                 <div className="stack-empty">Stack is empty.</div>
               ) : (
@@ -956,6 +1238,11 @@ function App() {
                   className={`display-value${error ? " display-error" : ""}`}
                   ref={displayValueRef}
                   style={{ fontSize: `${displayFontSize}rem` }}
+                  onContextMenu={(event) => {
+                    if (!isDev) {
+                      void handleContextMenu("entry", event);
+                    }
+                  }}
                 >
                   <span className={`display-left${caretSteady ? " caret-steady" : ""}`}>
                     {displayValue.slice(0, caretIndex) || "\u00a0"}
@@ -1070,6 +1357,7 @@ function App() {
           </section>
         )}
       </main>
+      </div>
     </div>
   );
 }

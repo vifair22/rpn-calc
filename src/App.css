@@ -104,11 +104,48 @@ body {
   user-select: none;
   -webkit-user-select: none;
   -ms-user-select: none;
+  position: relative;
 }
 
 .app-shell.app-loading {
-  visibility: hidden;
+  background: var(--color-bg);
 }
+
+.app-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  opacity: 1;
+  transition: opacity 0.2s ease;
+}
+
+.app-shell.app-loading .app-content {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.app-loader {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.app-shell.app-loading .app-loader {
+  display: flex;
+  opacity: 1;
+}
+
+.app-loader img {
+  width: 120px;
+  height: 120px;
+}
+
 
 .window-bar {
   display: flex;

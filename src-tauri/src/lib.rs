@@ -7,6 +7,12 @@ use num_integer::Integer;
 use num_traits::{One, Signed, ToPrimitive, Zero};
 use serde::{Deserialize, Serialize};
 use tauri::{Emitter, Manager};
+#[cfg(desktop)]
+use tauri::menu::{
+    AboutMetadata, ContextMenu, MenuBuilder, MenuItem, PredefinedMenuItem, SubmenuBuilder,
+};
+#[cfg(desktop)]
+use tauri::{LogicalPosition, Position, Window};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 
 const GITLAB_BASE: &str = "https://git.airies.net";
@@ -412,13 +418,76 @@ fn swap(state: tauri::State<AppState>) -> Result<Vec<String>, String> {
     format_stack(&stack)
 }
 
+#[cfg(desktop)]
+#[tauri::command]
+fn show_context_menu(
+    window: Window,
+    x: f64,
+    y: f64,
+    can_cut: bool,
+    can_copy: bool,
+    can_paste: bool,
+) -> Result<(), String> {
+    let handle = window.app_handle();
+    let cut_item =
+        MenuItem::with_id(handle, "context_cut", "Cut", can_cut, None::<&str>)
+            .map_err(|err| err.to_string())?;
+    let copy_item =
+        MenuItem::with_id(handle, "context_copy", "Copy", can_copy, None::<&str>)
+            .map_err(|err| err.to_string())?;
+    let paste_item =
+        MenuItem::with_id(handle, "context_paste", "Paste", can_paste, None::<&str>)
+            .map_err(|err| err.to_string())?;
+    let menu = MenuBuilder::new(handle)
+        .items(&[&cut_item, &copy_item, &paste_item])
+        .build()
+        .map_err(|err| err.to_string())?;
+    menu
+        .popup_at(window, Position::Logical(LogicalPosition::new(x, y)))
+        .map_err(|err| err.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::new().build())
+        .on_menu_event(|app, event| {
+            let action = if event.id() == "context_cut" {
+                "cut"
+            } else if event.id() == "context_copy" {
+                "copy"
+            } else if event.id() == "context_paste" {
+                "paste"
+            } else {
+                return;
+            };
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.emit("context_menu_action", action);
+            }
+        })
         .setup(|app| {
+            #[cfg(desktop)]
+            if !cfg!(debug_assertions) {
+                let handle = app.handle();
+                let about = PredefinedMenuItem::about(handle, Some("RPN Calc"), Some(AboutMetadata::default()))?;
+                let quit = PredefinedMenuItem::quit(handle, Some("Quit"))?;
+                let app_menu = SubmenuBuilder::new(handle, "RPN Calc")
+                    .item(&about)
+                    .separator()
+                    .item(&quit)
+                    .build()?;
+                let edit_menu = SubmenuBuilder::new(handle, "Edit")
+                    .cut()
+                    .copy()
+                    .paste()
+                    .build()?;
+                let menu = MenuBuilder::new(handle)
+                    .items(&[&app_menu, &edit_menu])
+                    .build()?;
+                app.set_menu(menu)?;
+            }
             if let Some(window) = app.get_webview_window("main") {
                 let window = window.clone();
                 tauri::async_runtime::spawn(async move {
@@ -430,7 +499,15 @@ pub fn run() {
         .manage(AppState {
             stack: Mutex::new(Vec::new()),
         })
-        .invoke_handler(tauri::generate_handler![push, pop, clear, apply, swap, unary])
+        .invoke_handler(tauri::generate_handler![
+            push,
+            pop,
+            clear,
+            apply,
+            swap,
+            unary,
+            show_context_menu
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
