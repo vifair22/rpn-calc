@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "bump:version": "node scripts/update-version.mjs",
-    "release": "node scripts/release.mjs"
+    "release": "node scripts/release.mjs",
+    "test:tauri": "cd src-tauri && cargo test"
   },
   "dependencies": {
     "react": "^19.1.0",
