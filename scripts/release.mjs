@@ -120,8 +120,9 @@ async function main() {
     "package.json",
     "src-tauri/tauri.conf.json",
     "src-tauri/Cargo.toml",
-    releasePath,
+    "src-tauri/Cargo.lock",
   ]);
+  runGit(["add", "-A", "Release"]);
 
   let hasStagedChanges = true;
   if (isDryRun) {
@@ -138,11 +139,11 @@ async function main() {
   if (!hasStagedChanges) {
     throw new Error("No staged changes to commit; refusing to tag a release.");
   }
-  runGit(["commit", "-m", `Release ${nextVersion} [skip ci]`]);
+  runGit(["commit", "-m", `Release ${nextVersion}`]);
 
   const tagName = nextVersion;
   runGit(["tag", "-a", tagName, "-m", tagName]);
-  runGit(["push"]);
+  runGit(["push", "-o", "ci.skip"]);
   runGit(["push", "origin", tagName]);
 }
 
