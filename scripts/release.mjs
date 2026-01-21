@@ -87,6 +87,7 @@ function toUrlSafeName(fileName) {
 async function main() {
   run("node", ["scripts/update-version.mjs", nextVersion]);
   await validateVersions(nextVersion);
+  run("bun", ["run", "test"]);
   run("bun", ["run", "test:tauri"]);
   run("bun", ["run", "tauri", "build"]);
 
