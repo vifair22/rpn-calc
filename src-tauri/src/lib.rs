@@ -420,16 +420,6 @@ fn swap(state: tauri::State<AppState>) -> Result<Vec<String>, String> {
 }
 
 #[cfg(desktop)]
-fn app_handlers() -> tauri::InvokeHandler {
-    tauri::generate_handler![push, pop, clear, apply, swap, unary, show_context_menu]
-}
-
-#[cfg(not(desktop))]
-fn app_handlers() -> tauri::InvokeHandler {
-    tauri::generate_handler![push, pop, clear, apply, swap, unary]
-}
-
-#[cfg(desktop)]
 #[tauri::command]
 fn show_context_menu(
     window: Window,
@@ -460,7 +450,7 @@ fn show_context_menu(
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_store::Builder::new().build())
@@ -509,8 +499,14 @@ pub fn run() {
         })
         .manage(AppState {
             stack: Mutex::new(Vec::new()),
-        })
-        .invoke_handler(app_handlers())
+        });
+    #[cfg(desktop)]
+    let builder = builder
+        .invoke_handler(tauri::generate_handler![push, pop, clear, apply, swap, unary, show_context_menu]);
+    #[cfg(not(desktop))]
+    let builder =
+        builder.invoke_handler(tauri::generate_handler![push, pop, clear, apply, swap, unary]);
+    builder
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
