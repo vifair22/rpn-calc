@@ -35,16 +35,16 @@ release:
         exit 1
       fi
     - |
-      if [ ! -d "Releases" ]; then
-        echo "Releases directory not found."
+      if [ ! -d "Release" ]; then
+        echo "Release directory not found."
         exit 1
       fi
-      LATEST_FILE=$(ls -1t Releases | head -1)
+      LATEST_FILE=$(ls -1t Release | head -1)
       if [ -z "$LATEST_FILE" ]; then
-        echo "No files found in Releases."
+        echo "No files found in Release."
         exit 1
       fi
-      FILE_PATH="Releases/$LATEST_FILE"
+      FILE_PATH="Release/$LATEST_FILE"
     - |
       PREV_TAG=$(git describe --tags --abbrev=0 "$CI_COMMIT_TAG^" 2>/dev/null || true)
       if [ -n "$PREV_TAG" ]; then

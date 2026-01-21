@@ -46,6 +46,16 @@ bun run bump:version 0.3.0
 
 This updates `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml`.
 
+## Release
+
+```bash
+bun run release 0.3.0
+```
+
+This bumps the version, builds the Tauri bundle, copies the newest MSI into
+`Release/`, commits with `Release 0.3.0`, tags `0.3.0`, and pushes the commit
+and tag.
+
 ## Update Checks
 
 The app checks for updates at startup by calling the GitLab Releases API for
