@@ -7,7 +7,6 @@
 # See https://docs.gitlab.com/ee/ci/variables/#cicd-variable-precedence
 stages:
 - security
-- secret-detection
 - release
 include:
 - template: Security/SAST.gitlab-ci.yml
@@ -16,9 +15,12 @@ variables:
   SECRET_DETECTION_ENABLED: 'true'
   GIT_DEPTH: "0"
 
+sast:
+  stage: security
+
 secret_detection:
   extends: .secret-analyzer
-  stage: secret-detection
+  stage: security
   rules:
     - if: $SECRET_DETECTION_DISABLED == 'true' || $SECRET_DETECTION_DISABLED == '1'
       when: never
