@@ -15,6 +15,7 @@ type UseKeyboardShortcutsOptions = {
   pushValue: () => void;
   backspaceInput: () => void;
   handleDelete: () => void;
+  onHighlightKey?: (value: string) => void;
 };
 
 export function useKeyboardShortcuts({
@@ -31,8 +32,28 @@ export function useKeyboardShortcuts({
   pushValue,
   backspaceInput,
   handleDelete,
+  onHighlightKey,
 }: UseKeyboardShortcutsOptions) {
   useEffect(() => {
+    function getHighlightKey(key: string) {
+      if (key >= "0" && key <= "9") {
+        return key;
+      }
+      if (key === "." || key === "-" || key === "+" || key === "*" || key === "/" || key === "%") {
+        return key;
+      }
+      if (key === "s" || key === "S") {
+        return "s";
+      }
+      if (key === "n" || key === "N") {
+        return "n";
+      }
+      if (key === "Enter" || key === "Backspace" || key === "Delete") {
+        return key;
+      }
+      return null;
+    }
+
     function handleKeyDown(event: KeyboardEvent) {
       if (!isDev) {
         const isReloadKey =
@@ -49,6 +70,7 @@ export function useKeyboardShortcuts({
       }
 
       const { key } = event;
+      const highlightKey = getHighlightKey(key);
 
       if (view === "settings") {
         if (key === "Escape") {
@@ -64,42 +86,63 @@ export function useKeyboardShortcuts({
 
       if (key >= "0" && key <= "9") {
         event.preventDefault();
+        if (highlightKey) {
+          onHighlightKey?.(highlightKey);
+        }
         appendInput(key);
         return;
       }
 
       if (key === ".") {
         event.preventDefault();
+        if (highlightKey) {
+          onHighlightKey?.(highlightKey);
+        }
         appendInput(".");
         return;
       }
 
       if (key === "-") {
         event.preventDefault();
+        if (highlightKey) {
+          onHighlightKey?.(highlightKey);
+        }
         applyOp("-");
         return;
       }
 
       if (key === "+" || key === "*" || key === "/" || key === "%") {
         event.preventDefault();
+        if (highlightKey) {
+          onHighlightKey?.(highlightKey);
+        }
         applyOp(key);
         return;
       }
 
       if (key === "s" || key === "S") {
         event.preventDefault();
+        if (highlightKey) {
+          onHighlightKey?.(highlightKey);
+        }
         swapValues();
         return;
       }
 
       if (key === "n" || key === "N") {
         event.preventDefault();
+        if (highlightKey) {
+          onHighlightKey?.(highlightKey);
+        }
         toggleSign();
         return;
       }
 
       if (key === "Enter") {
         event.preventDefault();
+        if (highlightKey) {
+          onHighlightKey?.(highlightKey);
+        }
         pushValue();
         return;
       }
@@ -137,18 +180,26 @@ export function useKeyboardShortcuts({
 
       if (key === "Backspace") {
         event.preventDefault();
+        if (highlightKey) {
+          onHighlightKey?.(highlightKey);
+        }
         backspaceInput();
         return;
       }
 
       if (key === "Delete") {
         event.preventDefault();
+        if (highlightKey) {
+          onHighlightKey?.(highlightKey);
+        }
         handleDelete();
       }
     }
 
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, [
     isDev,
     view,
@@ -163,5 +214,6 @@ export function useKeyboardShortcuts({
     pushValue,
     backspaceInput,
     handleDelete,
+    onHighlightKey,
   ]);
 }

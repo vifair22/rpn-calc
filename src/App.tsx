@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import "./App.css";
 import packageJson from "../package.json";
@@ -24,9 +24,11 @@ import { formatDisplayValue, formatFixed } from "./utils/format";
 function App() {
   const releasesUrl = "https://git.airies.net/vifair22/rpn-calc/-/releases";
   const [view, setView] = useState<"calc" | "settings">("calc");
+  const [activeKeys, setActiveKeys] = useState<Set<string>>(new Set());
   const isDev = import.meta.env.DEV;
   const stackBoxRef = useRef<HTMLDivElement | null>(null);
   const displayValueRef = useRef<HTMLDivElement | null>(null);
+  const activeKeyTimersRef = useRef<Map<string, number>>(new Map());
 
   const { appWindow, fontsReady, showContent } = useAppWindowLifecycle(isDev);
   useUpdateStatusListener();
@@ -97,6 +99,39 @@ function App() {
     }
   }
 
+  const highlightKey = useCallback((key: string) => {
+    setActiveKeys((prev) => {
+      const next = new Set(prev);
+      next.add(key);
+      return next;
+    });
+    const timers = activeKeyTimersRef.current;
+    const existing = timers.get(key);
+    if (existing !== undefined) {
+      window.clearTimeout(existing);
+    }
+    const timeoutId = window.setTimeout(() => {
+      setActiveKeys((prev) => {
+        if (!prev.has(key)) {
+          return prev;
+        }
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
+      timers.delete(key);
+    }, 125);
+    timers.set(key, timeoutId);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      const timers = activeKeyTimersRef.current;
+      timers.forEach((timeoutId) => window.clearTimeout(timeoutId));
+      timers.clear();
+    };
+  }, []);
+
   useKeyboardShortcuts({
     isDev,
     view,
@@ -111,6 +146,7 @@ function App() {
     pushValue,
     backspaceInput,
     handleDelete,
+    onHighlightKey: highlightKey,
   });
 
   const displayValue = formatDisplayValue(inputValue);
@@ -221,6 +257,7 @@ function App() {
                   onBackspace={backspaceInput}
                   onAppend={appendInput}
                   onToggleSign={toggleSign}
+                  activeKeys={activeKeys}
                 />
               </div>
             </section>

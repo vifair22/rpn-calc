@@ -411,7 +411,8 @@ body {
   color: var(--color-text-strong);
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease, filter 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, filter 0.15s ease,
+    transform 0.15s ease;
 }
 
 .key.spacer {
@@ -547,6 +548,11 @@ body {
 
 .key:hover {
   filter: brightness(0.9);
+}
+
+.key.is-pressed {
+  filter: brightness(0.85);
+  transform: translateY(1px);
 }
 
 .key.op {
