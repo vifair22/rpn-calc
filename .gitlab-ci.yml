@@ -46,8 +46,9 @@ semgrep-sast:
 
 trivy:
   stage: security
-  image: aquasec/trivy:latest
-  entrypoint: [""]
+  image:
+    name: aquasec/trivy:latest
+    entrypoint: [""]
   script:
     - trivy fs --scanners vuln,secret,config --exit-code 1 --severity HIGH,CRITICAL .
   rules:
