@@ -56,6 +56,14 @@ This bumps the version, builds the Tauri bundle, copies the newest MSI into
 `Release/`, commits with `Release 0.3.0`, tags `0.3.0`, and pushes the commit
 and tag.
 
+Dry run:
+
+```bash
+bun run release 0.3.0 --dry-run
+```
+
+Dry run prints the git commands instead of running them.
+
 ## Update Checks
 
 The app checks for updates at startup by calling the GitLab Releases API for

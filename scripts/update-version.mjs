@@ -33,14 +33,19 @@ async function updateJsonVersion(filePath, label) {
 
 async function updateCargoTomlVersion(filePath) {
   const raw = await fs.readFile(filePath, "utf8");
+  const match = raw.match(/^version\s*=\s*"([^"]+)"\s*$/m);
+  if (!match) {
+    console.error("Could not find a Cargo package version to update.");
+    process.exit(1);
+  }
+  if (match[1] === nextVersion) {
+    console.info(`[skipped] Cargo.toml already ${nextVersion}`);
+    return;
+  }
   const updated = raw.replace(
     /^version\s*=\s*"[^\"]*"\s*$/m,
     `version = "${nextVersion}"`
   );
-  if (updated === raw) {
-    console.error("Could not find a Cargo package version to update.");
-    process.exit(1);
-  }
   await fs.writeFile(filePath, updated, "utf8");
   console.info(`[updated] Cargo.toml: ${nextVersion}`);
 }

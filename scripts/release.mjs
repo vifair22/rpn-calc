@@ -4,9 +4,10 @@ import { execFileSync } from "node:child_process";
 
 const rootDir = process.cwd();
 const nextVersion = process.argv[2];
+const isDryRun = process.argv.includes("--dry-run");
 
 if (!nextVersion) {
-  console.error("Usage: node scripts/release.mjs <version>");
+  console.error("Usage: node scripts/release.mjs <version> [--dry-run]");
   process.exit(1);
 }
 
@@ -14,8 +15,30 @@ function run(cmd, args) {
   execFileSync(cmd, args, { stdio: "inherit" });
 }
 
+function runGit(args) {
+  if (isDryRun) {
+    console.info(`[dry-run] git ${args.join(" ")}`);
+    return;
+  }
+  run("git", args);
+}
+
 function toPath(...segments) {
   return path.join(rootDir, ...segments);
+}
+
+async function readJson(filePath) {
+  const raw = await fs.readFile(filePath, "utf8");
+  return JSON.parse(raw);
+}
+
+async function readCargoVersion(filePath) {
+  const raw = await fs.readFile(filePath, "utf8");
+  const match = raw.match(/^version\s*=\s*"([^"]+)"\s*$/m);
+  if (!match) {
+    throw new Error("Could not read Cargo.toml package version.");
+  }
+  return match[1];
 }
 
 function getLatestMsi(msiDir, entries) {
@@ -30,8 +53,40 @@ function getLatestMsi(msiDir, entries) {
   );
 }
 
+async function validateVersions(expectedVersion) {
+  const pkg = await readJson(toPath("package.json"));
+  if (pkg.version !== expectedVersion) {
+    throw new Error(`package.json version is ${pkg.version}, expected ${expectedVersion}`);
+  }
+  const tauri = await readJson(toPath("src-tauri", "tauri.conf.json"));
+  if (tauri.version !== expectedVersion) {
+    throw new Error(`tauri.conf.json version is ${tauri.version}, expected ${expectedVersion}`);
+  }
+  const cargoVersion = await readCargoVersion(toPath("src-tauri", "Cargo.toml"));
+  if (cargoVersion !== expectedVersion) {
+    throw new Error(`Cargo.toml version is ${cargoVersion}, expected ${expectedVersion}`);
+  }
+}
+
+async function validateReleaseMsi(releaseDir, expectedVersion) {
+  const entries = await fs.readdir(releaseDir);
+  const msiFiles = entries.filter((entry) => entry.toLowerCase().endsWith(".msi"));
+  if (msiFiles.length !== 1) {
+    throw new Error(`Expected exactly one MSI in Release, found ${msiFiles.length}`);
+  }
+  const msiName = msiFiles[0];
+  if (!msiName.includes(expectedVersion)) {
+    throw new Error(`Release MSI ${msiName} does not include version ${expectedVersion}`);
+  }
+}
+
+function toUrlSafeName(fileName) {
+  return fileName.replace(/[^A-Za-z0-9._-]/g, "_");
+}
+
 async function main() {
   run("node", ["scripts/update-version.mjs", nextVersion]);
+  await validateVersions(nextVersion);
   run("bun", ["run", "tauri", "build"]);
 
   const msiDir = toPath("src-tauri", "target", "release", "bundle", "msi");
@@ -47,11 +102,20 @@ async function main() {
 
   const releaseDir = toPath("Release");
   await fs.mkdir(releaseDir, { recursive: true });
-  const releasePath = path.join(releaseDir, latest.entry);
+  const releaseEntries = await fs.readdir(releaseDir);
+  await Promise.all(
+    releaseEntries
+      .filter((entry) => entry.toLowerCase().endsWith(".msi"))
+      .map((entry) => fs.unlink(path.join(releaseDir, entry)))
+  );
+  const safeName = toUrlSafeName(latest.entry);
+  const releasePath = path.join(releaseDir, safeName);
   await fs.copyFile(latest.fullPath, releasePath);
   console.info(`[copied] ${releasePath}`);
 
-  run("git", [
+  await validateReleaseMsi(releaseDir, nextVersion);
+
+  runGit([
     "add",
     "package.json",
     "src-tauri/tauri.conf.json",
@@ -60,23 +124,26 @@ async function main() {
   ]);
 
   let hasStagedChanges = true;
-  try {
-    run("git", ["diff", "--cached", "--quiet"]);
-    hasStagedChanges = false;
-  } catch {
-    hasStagedChanges = true;
+  if (isDryRun) {
+    console.info("[dry-run] Skipping staged changes check.");
+  } else {
+    try {
+      runGit(["diff", "--cached", "--quiet"]);
+      hasStagedChanges = false;
+    } catch {
+      hasStagedChanges = true;
+    }
   }
 
-  if (hasStagedChanges) {
-    run("git", ["commit", "-m", `Release ${nextVersion}`]);
-  } else {
-    console.info("[skip] No staged changes to commit");
+  if (!hasStagedChanges) {
+    throw new Error("No staged changes to commit; refusing to tag a release.");
   }
+  runGit(["commit", "-m", `Release ${nextVersion}`]);
 
   const tagName = nextVersion;
-  run("git", ["tag", "-a", tagName, "-m", tagName]);
-  run("git", ["push"]);
-  run("git", ["push", "origin", tagName]);
+  runGit(["tag", "-a", tagName, "-m", tagName]);
+  runGit(["push"]);
+  runGit(["push", "origin", tagName]);
 }
 
 main().catch((error) => {
