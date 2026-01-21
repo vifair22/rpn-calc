@@ -132,14 +132,21 @@ function App() {
     };
   }, []);
 
+  const displayValue = formatDisplayValue(inputValue);
+
   useKeyboardShortcuts({
     isDev,
     view,
     setView,
+    displayValue,
+    displayValueRef,
+    stackBoxRef,
     inputRef,
     cursorRef,
+    setInputValue,
     setCursorIndex,
     appendInput,
+    insertText,
     applyOp,
     swapValues,
     toggleSign,
@@ -149,7 +156,6 @@ function App() {
     onHighlightKey: highlightKey,
   });
 
-  const displayValue = formatDisplayValue(inputValue);
   const caretIndex = Math.min(cursorIndex, displayValue.length);
   const displayLabel = error ? error : "Entry";
   const displayFontSize = useDisplaySizing(displayValue, displayValueRef, fontsReady);
