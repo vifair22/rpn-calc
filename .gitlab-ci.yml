@@ -109,4 +109,4 @@ release:
         --name "Release $CI_COMMIT_TAG" \
         --tag-name "$CI_COMMIT_TAG" \
         --description "$DESCRIPTION" \
-        --assets-link "{\"name\":\"$LATEST_FILE\",\"url\":\"$PACKAGE_URL\"}"
+        --assets-link "{\"name\":\"$LATEST_FILE\",\"url\":\"$PACKAGE_URL\",\"link_type\":\"package\"}"
