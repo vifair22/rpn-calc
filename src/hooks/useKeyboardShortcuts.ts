@@ -198,6 +198,19 @@ export function useKeyboardShortcuts({
           });
         return;
       }
+      if (isMod && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+        event.preventDefault();
+        if (event.key === "ArrowLeft") {
+          cursorRef.current = 0;
+          setCursorIndex(0);
+          return;
+        }
+        const endIndex = inputRef.current.length;
+        cursorRef.current = endIndex;
+        setCursorIndex(endIndex);
+        return;
+      }
+
       if (event.metaKey || event.ctrlKey || event.altKey) {
         return;
       }
