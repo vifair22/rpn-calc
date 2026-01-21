@@ -138,7 +138,7 @@ async function main() {
   if (!hasStagedChanges) {
     throw new Error("No staged changes to commit; refusing to tag a release.");
   }
-  runGit(["commit", "-m", `Release ${nextVersion}`]);
+  runGit(["commit", "-m", `Release ${nextVersion} [skip ci]`]);
 
   const tagName = nextVersion;
   runGit(["tag", "-a", tagName, "-m", tagName]);
