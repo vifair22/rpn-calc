@@ -6,7 +6,7 @@
 # Note that environment variables can be set in several places
 # See https://docs.gitlab.com/ee/ci/variables/#cicd-variable-precedence
 stages:
-- test
+- security
 - secret-detection
 - release
 include:
@@ -27,7 +27,7 @@ secret_detection:
 
 semgrep-sast:
   extends: .sast-analyzer
-  stage: test
+  stage: security
   image:
     name: "$SAST_ANALYZER_IMAGE"
   variables:
@@ -45,8 +45,9 @@ semgrep-sast:
       exists: !reference [.semgrep-exist-rules, exists]
 
 trivy:
-  stage: test
+  stage: security
   image: aquasec/trivy:latest
+  entrypoint: [""]
   script:
     - trivy fs --scanners vuln,secret,config --exit-code 1 --severity HIGH,CRITICAL .
   rules:
