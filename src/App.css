@@ -101,6 +101,9 @@ body {
   background: var(--color-bg);
   display: flex;
   flex-direction: column;
+  user-select: none;
+  -webkit-user-select: none;
+  -ms-user-select: none;
 }
 
 .app-shell.app-loading {
@@ -227,6 +230,9 @@ body {
   overflow-y: auto;
   scrollbar-width: none;
   -ms-overflow-style: none;
+  user-select: text;
+  -webkit-user-select: text;
+  -ms-user-select: text;
 }
 
 .stack-box::-webkit-scrollbar {
@@ -238,6 +244,9 @@ body {
   color: var(--color-text-subtle);
   text-align: right;
   margin-top: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  -ms-user-select: none;
 }
 
 .stack-lines {
@@ -306,6 +315,9 @@ body {
   overflow: hidden;
   position: relative;
   margin-top: auto;
+  user-select: text;
+  -webkit-user-select: text;
+  -ms-user-select: text;
 }
 
 .display-error {

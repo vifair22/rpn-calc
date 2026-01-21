@@ -38,6 +38,14 @@ bun run tauri dev
 bun run tauri build
 ```
 
+## Versioning
+
+```bash
+bun run bump:version 0.3.0
+```
+
+This updates `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml`.
+
 ## Update Checks
 
 The app checks for updates at startup by calling the GitLab Releases API for
