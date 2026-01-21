@@ -1,5 +1,8 @@
 # RPN Calc
 
+![RPN Calc (dark)](docs/dark.png)
+![RPN Calc (light)](docs/light.png)
+
 Desktop RPN calculator built with Tauri, React, and Rust. It keeps a numeric stack, supports fixed-decimal display settings, and persists preferences locally.
 
 ## Features
@@ -36,6 +39,20 @@ bun run tauri dev
 
 ```bash
 bun run tauri build
+```
+
+## Tests
+
+Frontend tests (Vitest):
+
+```bash
+bun run test:frontend
+```
+
+Backend tests (Rust):
+
+```bash
+bun run test:backend
 ```
 
 ## Versioning

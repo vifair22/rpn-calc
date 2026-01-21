@@ -23,6 +23,18 @@ function runGit(args) {
   run("git", args);
 }
 
+function gitTagExists(tagName) {
+  if (isDryRun) {
+    return false;
+  }
+  try {
+    run("git", ["rev-parse", "--verify", `refs/tags/${tagName}`]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function toPath(...segments) {
   return path.join(rootDir, ...segments);
 }
@@ -87,8 +99,8 @@ function toUrlSafeName(fileName) {
 async function main() {
   run("node", ["scripts/update-version.mjs", nextVersion]);
   await validateVersions(nextVersion);
-  run("bun", ["run", "test"]);
-  run("bun", ["run", "test:tauri"]);
+  run("bun", ["run", "test:frontend"]);
+  run("bun", ["run", "test:backend"]);
   run("bun", ["run", "tauri", "build"]);
 
   const msiDir = toPath("src-tauri", "target", "release", "bundle", "msi");
@@ -144,6 +156,9 @@ async function main() {
   runGit(["commit", "-m", `Release ${nextVersion}`]);
 
   const tagName = nextVersion;
+  if (gitTagExists(tagName)) {
+    throw new Error(`Tag ${tagName} already exists.`);
+  }
   runGit(["tag", "-a", tagName, "-m", tagName]);
   runGit(["push", "-o", "ci.skip"]);
   runGit(["push", "origin", tagName]);

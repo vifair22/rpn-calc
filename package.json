@@ -10,8 +10,9 @@
     "tauri": "tauri",
     "bump:version": "node scripts/update-version.mjs",
     "release": "node scripts/release.mjs",
-    "test:tauri": "cd src-tauri && cargo test",
-    "test": "vitest"
+    "test:backend": "cd src-tauri && cargo test",
+    "test": "vitest",
+    "test:frontend": "vitest run"
   },
   "dependencies": {
     "react": "^19.1.0",
