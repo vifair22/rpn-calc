@@ -56,11 +56,15 @@ function App() {
 
       const { key } = event;
 
-      if (key === "Escape") {
-        if (view === "settings") {
+      if (view === "settings") {
+        if (key === "Escape") {
           event.preventDefault();
           setView("calc");
         }
+        return;
+      }
+
+      if (key === "Escape") {
         return;
       }
 

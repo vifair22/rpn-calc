@@ -1,5 +1,6 @@
 use std::str::FromStr;
 use std::sync::Mutex;
+use std::time::Duration;
 
 use bigdecimal::BigDecimal;
 use num_bigint::{BigInt, Sign};
@@ -419,6 +420,16 @@ fn swap(state: tauri::State<AppState>) -> Result<Vec<String>, String> {
 }
 
 #[cfg(desktop)]
+fn app_handlers() -> tauri::InvokeHandler {
+    tauri::generate_handler![push, pop, clear, apply, swap, unary, show_context_menu]
+}
+
+#[cfg(not(desktop))]
+fn app_handlers() -> tauri::InvokeHandler {
+    tauri::generate_handler![push, pop, clear, apply, swap, unary]
+}
+
+#[cfg(desktop)]
 #[tauri::command]
 fn show_context_menu(
     window: Window,
@@ -499,15 +510,7 @@ pub fn run() {
         .manage(AppState {
             stack: Mutex::new(Vec::new()),
         })
-        .invoke_handler(tauri::generate_handler![
-            push,
-            pop,
-            clear,
-            apply,
-            swap,
-            unary,
-            show_context_menu
-        ])
+        .invoke_handler(app_handlers())
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
@@ -525,7 +528,22 @@ async fn check_for_app_update(window: tauri::WebviewWindow) {
         "{}/api/v4/projects/{}/releases",
         GITLAB_BASE, GITLAB_PROJECT
     );
-    let client = reqwest::Client::new();
+    let client = match reqwest::Client::builder()
+        .timeout(Duration::from_secs(10))
+        .build()
+    {
+        Ok(client) => client,
+        Err(_) => {
+            let _ = window.emit(
+                "update_status",
+                UpdateStatus {
+                    level: "warning".to_string(),
+                    message: "Update check failed.".to_string(),
+                },
+            );
+            return;
+        }
+    };
     let releases: Vec<Release> = match client.get(api_url).send().await {
         Ok(resp) => match resp.error_for_status() {
             Ok(ok) => match ok.json().await {
