@@ -415,6 +415,14 @@ body {
     transform 0.15s ease;
 }
 
+@supports (-webkit-touch-callout: none) {
+  .keypad .key {
+    aspect-ratio: 1.35 / 1;
+    min-height: 0;
+    border-radius: 4px;
+  }
+}
+
 .key.spacer {
   background: transparent;
   border-color: transparent;

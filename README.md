@@ -35,6 +35,33 @@ bun install
 bun run tauri dev
 ```
 
+## iOS (Simulator or Device)
+
+Initialize or refresh the iOS project (reapplies iOS fixes + icon sync):
+
+```bash
+bun run ios:init
+```
+
+Run on simulator:
+
+```bash
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+bunx tauri ios dev "iPhone 17 Pro"
+```
+
+Run on device (tethered):
+
+```bash
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+bunx tauri ios dev "Your iPhone Name" --host <your-mac-lan-ip>
+```
+
+Notes:
+- `ios:init` regenerates `src-tauri/gen/apple`, patches Swift library search paths, and syncs iOS icons.
+- For device runs, Vite uses `TAURI_DEV_HOST` to bind to `0.0.0.0`.
+- If icons don’t update, delete the app from the device/simulator and reinstall.
+
 ## Build
 
 ```bash

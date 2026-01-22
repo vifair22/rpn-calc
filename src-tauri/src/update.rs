@@ -143,7 +143,10 @@ pub(crate) async fn check_for_app_update(window: tauri::WebviewWindow) {
             },
         );
         let _ = webbrowser::open(RELEASES_URL);
-        let _ = window.close();
+        #[cfg(not(any(target_os = "ios", target_os = "android")))]
+        {
+            let _ = window.close();
+        }
     }
 }
 
