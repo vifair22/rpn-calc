@@ -301,11 +301,25 @@ mod tests {
     }
 
     #[test]
+    fn format_decimal_trims_trailing_zeros() {
+        assert_eq!(format_decimal(&bd("1.2300")).unwrap(), "1.23");
+        assert_eq!(format_decimal(&bd("10.000")).unwrap(), "10");
+    }
+
+    #[test]
     fn div_with_scale_rounds_half_up() {
         let result = div_with_scale(&bd("1"), &bd("3"), 4).unwrap();
         assert_eq!(format_decimal(&result).unwrap(), "0.3333");
         let result = div_with_scale(&bd("2"), &bd("3"), 4).unwrap();
         assert_eq!(format_decimal(&result).unwrap(), "0.6667");
+    }
+
+    #[test]
+    fn div_with_scale_rounds_negative_half_up() {
+        let result = div_with_scale(&bd("-1"), &bd("2"), 0).unwrap();
+        assert_eq!(format_decimal(&result).unwrap(), "-1");
+        let result = div_with_scale(&bd("-3"), &bd("2"), 0).unwrap();
+        assert_eq!(format_decimal(&result).unwrap(), "-2");
     }
 
     #[test]

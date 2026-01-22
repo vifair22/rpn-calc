@@ -230,4 +230,59 @@ mod tests {
         assert_eq!(popped.value.unwrap(), "6");
         assert!(popped.stack.is_empty());
     }
+
+    #[test]
+    fn push_rejects_invalid_number() {
+        let app_state = state();
+        let err = push_inner(&app_state, "not-a-number").unwrap_err();
+        assert_eq!(err, "invalid number");
+    }
+
+    #[test]
+    fn apply_rejects_unknown_operator() {
+        let app_state = state();
+        push_inner(&app_state, "1").unwrap();
+        push_inner(&app_state, "2").unwrap();
+        let err = apply_inner("??", &app_state).unwrap_err();
+        assert_eq!(err, "unknown operator");
+    }
+
+    #[test]
+    fn unary_applies_operation() {
+        let app_state = state();
+        push_inner(&app_state, "4").unwrap();
+        let result = unary_inner("sqr", &app_state).unwrap();
+        assert_eq!(result, vec!["16"]);
+    }
+
+    #[test]
+    fn swap_swaps_top_two() {
+        let app_state = state();
+        push_inner(&app_state, "1").unwrap();
+        push_inner(&app_state, "2").unwrap();
+        let result = swap_inner(&app_state).unwrap();
+        assert_eq!(result, vec!["2", "1"]);
+    }
+
+    #[test]
+    fn clear_empties_stack() {
+        let app_state = state();
+        push_inner(&app_state, "1").unwrap();
+        push_inner(&app_state, "2").unwrap();
+        let result = clear_inner(&app_state).unwrap();
+        assert!(result.is_empty());
+        let stack = app_state.stack.lock().unwrap();
+        assert!(stack.is_empty());
+    }
+
+    #[test]
+    fn pow_rejects_out_of_range_exponent() {
+        let app_state = state();
+        push_inner(&app_state, "2").unwrap();
+        push_inner(&app_state, "9223372036854775808").unwrap();
+        let err = apply_inner("pow", &app_state).unwrap_err();
+        assert_eq!(err, "exponent out of range");
+        let stack = app_state.stack.lock().unwrap();
+        assert_eq!(stack.len(), 2);
+    }
 }
