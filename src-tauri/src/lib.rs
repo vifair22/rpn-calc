@@ -23,6 +23,7 @@ pub fn run() {
         .setup(|app| {
             #[cfg(desktop)]
             menu::setup_menu(app)?;
+            #[cfg(not(target_os = "ios"))]
             if let Some(window) = app.get_webview_window("main") {
                 let window = window.clone();
                 tauri::async_runtime::spawn(async move {

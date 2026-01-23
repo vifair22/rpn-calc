@@ -30,7 +30,7 @@ function App() {
   const displayValueRef = useRef<HTMLDivElement | null>(null);
   const activeKeyTimersRef = useRef<Map<string, number>>(new Map());
 
-  const { appWindow, fontsReady, showContent } = useAppWindowLifecycle(isDev);
+  const { appWindow, fontsReady, showContent, isMobile } = useAppWindowLifecycle(isDev);
   useUpdateStatusListener();
 
   const { fixedDecimals, setFixedDecimals, theme, setTheme } = useSettingsStore();
@@ -166,6 +166,7 @@ function App() {
 
   const { handleEntryContextMenu, handleStackContextMenu } = useContextMenu({
     isDev,
+    isMobile,
     displayValue,
     displayValueRef,
     stackBoxRef,
@@ -205,11 +206,13 @@ function App() {
         </div>
       )}
       <div className="app-content">
-        <WindowBar
-          onDragStart={handleDragStart}
-          onMinimize={() => appWindow.minimize()}
-          onClose={() => appWindow.close()}
-        />
+        {!isMobile && (
+          <WindowBar
+            onDragStart={handleDragStart}
+            onMinimize={() => appWindow.minimize()}
+            onClose={() => appWindow.close()}
+          />
+        )}
 
         <main className="container">
           {view === "settings" ? (

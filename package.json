@@ -11,6 +11,7 @@
     "bump:version": "node scripts/update-version.mjs",
     "release": "node scripts/release.mjs",
     "ios:init": "node scripts/ios-init.mjs",
+    "android:init": "node scripts/android-init.mjs",
     "test:backend": "cd src-tauri && cargo test",
     "test": "vitest",
     "test:frontend": "vitest run"

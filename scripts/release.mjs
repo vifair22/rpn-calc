@@ -116,11 +116,11 @@ async function main() {
 
   const releaseDir = toPath("Release");
   await fs.mkdir(releaseDir, { recursive: true });
-  const releaseEntries = await fs.readdir(releaseDir);
+  const releaseEntries = await fs.readdir(releaseDir, { withFileTypes: true });
   await Promise.all(
     releaseEntries
-      .filter((entry) => entry.toLowerCase().endsWith(".msi"))
-      .map((entry) => fs.unlink(path.join(releaseDir, entry)))
+      .filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith(".msi"))
+      .map((entry) => fs.unlink(path.join(releaseDir, entry.name)))
   );
   const safeName = toUrlSafeName(latest.entry);
   const releasePath = path.join(releaseDir, safeName);

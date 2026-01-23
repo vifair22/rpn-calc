@@ -2,6 +2,8 @@
 
 ![RPN Calc (dark)](docs/dark.png)
 ![RPN Calc (light)](docs/light.png)
+![RPN Calc (android)](docs/android.png)
+![RPN Calc (ios)](docs/ios.png)
 
 Desktop RPN calculator built with Tauri, React, and Rust. It keeps a numeric stack, supports fixed-decimal display settings, and persists preferences locally.
 
@@ -62,10 +64,55 @@ Notes:
 - For device runs, Vite uses `TAURI_DEV_HOST` to bind to `0.0.0.0`.
 - If icons don’t update, delete the app from the device/simulator and reinstall.
 
+## Android (Emulator or Device)
+
+Initialize or refresh the Android project (reapplies Android icon sync):
+
+```bash
+bun run android:init
+```
+
+Run on emulator or device:
+
+```bash
+bunx tauri android dev
+```
+
+Notes:
+- `android:init` regenerates `src-tauri/gen/android` and syncs Android icons.
+- For device runs, set `TAURI_DEV_HOST` so Vite binds to your LAN IP.
+
 ## Build
+
+Desktop (Windows, macOS, Linux):
 
 ```bash
 bun run tauri build
+```
+
+Windows:
+
+```powershell
+bun run tauri build
+```
+
+macOS:
+
+```bash
+bun run tauri build
+```
+
+Linux:
+
+```bash
+bun run tauri build
+```
+
+Android (APK/AAB):
+
+```bash
+bun run android:init
+bunx tauri android build
 ```
 
 ## Tests

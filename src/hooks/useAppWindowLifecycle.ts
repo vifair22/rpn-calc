@@ -6,13 +6,25 @@ export function useAppWindowLifecycle(isDev: boolean) {
   const [fontsReady, setFontsReady] = useState(false);
   const [showContent, setShowContent] = useState(false);
   const [splashReady, setSplashReady] = useState(false);
+  const [platform, setPlatform] = useState<"macos" | "ios" | "android" | "other">("other");
 
   useEffect(() => {
-    const platform = navigator.userAgent ?? "";
-    if (platform.includes("Mac")) {
-      document.documentElement.dataset.platform = "macos";
-    } else {
+    const userAgent = navigator.userAgent ?? "";
+    const lower = userAgent.toLowerCase();
+    let nextPlatform: "macos" | "ios" | "android" | "other" = "other";
+    if (lower.includes("android")) {
+      nextPlatform = "android";
+    } else if (/(iphone|ipad|ipod)/i.test(userAgent) || (lower.includes("mac") && lower.includes("mobile"))) {
+      nextPlatform = "ios";
+    } else if (lower.includes("mac")) {
+      nextPlatform = "macos";
+    }
+
+    setPlatform(nextPlatform);
+    if (nextPlatform === "other") {
       delete document.documentElement.dataset.platform;
+    } else {
+      document.documentElement.dataset.platform = nextPlatform;
     }
   }, []);
 
@@ -93,5 +105,7 @@ export function useAppWindowLifecycle(isDev: boolean) {
     return () => window.clearTimeout(timer);
   }, [appWindow, isDev, showContent]);
 
-  return { appWindow, fontsReady, showContent };
+  const isMobile = platform === "ios" || platform === "android";
+
+  return { appWindow, fontsReady, showContent, platform, isMobile };
 }

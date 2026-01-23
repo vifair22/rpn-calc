@@ -91,7 +91,9 @@ body {
   overflow: hidden;
 }
 
-:root[data-platform="macos"] .window-bar {
+:root[data-platform="macos"] .window-bar,
+:root[data-platform="ios"] .window-bar,
+:root[data-platform="android"] .window-bar {
   display: none;
 }
 
@@ -105,6 +107,11 @@ body {
   -webkit-user-select: none;
   -ms-user-select: none;
   position: relative;
+}
+
+:root[data-platform="android"] .app-shell {
+  padding-top: 10vh;
+  box-sizing: border-box;
 }
 
 .app-shell.app-loading {
@@ -421,6 +428,13 @@ body {
     min-height: 0;
     border-radius: 4px;
   }
+}
+
+:root[data-platform="ios"] .keypad .key,
+:root[data-platform="android"] .keypad .key {
+  aspect-ratio: 1.35 / 1;
+  min-height: 0;
+  border-radius: 4px;
 }
 
 .key.spacer {

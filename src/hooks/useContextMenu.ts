@@ -7,6 +7,7 @@ type SelectionRange = { text: string; start: number; end: number };
 
 type UseContextMenuOptions = {
   isDev: boolean;
+  isMobile: boolean;
   displayValue: string;
   displayValueRef: RefObject<HTMLDivElement | null>;
   stackBoxRef: RefObject<HTMLDivElement | null>;
@@ -19,6 +20,7 @@ type UseContextMenuOptions = {
 
 export function useContextMenu({
   isDev,
+  isMobile,
   displayValue,
   displayValueRef,
   stackBoxRef,
@@ -72,7 +74,7 @@ export function useContextMenu({
     mode: "entry" | "stack",
     event: MouseEvent<HTMLElement>
   ) {
-    if (isDev) {
+    if (isDev || isMobile) {
       return;
     }
     event.preventDefault();
@@ -184,7 +186,7 @@ export function useContextMenu({
   }
 
   useEffect(() => {
-    if (isDev) {
+    if (isDev || isMobile) {
       return;
     }
     const unlistenPromise = listen<string>("context_menu_action", (event) => {
@@ -193,7 +195,7 @@ export function useContextMenu({
     return () => {
       void unlistenPromise.then((unlisten) => unlisten());
     };
-  }, [isDev]);
+  }, [isDev, isMobile]);
 
   return {
     handleEntryContextMenu: (event: MouseEvent<HTMLElement>) =>
