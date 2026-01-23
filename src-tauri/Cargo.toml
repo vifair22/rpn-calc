@@ -1,6 +1,6 @@
 [package]
 name = "rpn-calc"
-version = "1.0.0"
+version = "1.1.0"
 description = "A simple Reverse Polish Notation Calculator"
 authors = ["Vincent Fairfield"]
 edition = "2024"

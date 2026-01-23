@@ -1,9 +1,9 @@
 # RPN Calc
 
-![RPN Calc (dark)](docs/dark.png)
-![RPN Calc (light)](docs/light.png)
-![RPN Calc (android)](docs/android.png)
-![RPN Calc (ios)](docs/ios.png)
+<img src="docs/dark.png" alt="RPN Calc (dark)" width="360" />
+<img src="docs/light.png" alt="RPN Calc (light)" width="360" />
+<img src="docs/android.png" alt="RPN Calc (android)" width="360" />
+<img src="docs/ios.png" alt="RPN Calc (ios)" width="360" />
 
 Desktop RPN calculator built with Tauri, React, and Rust. It keeps a numeric stack, supports fixed-decimal display settings, and persists preferences locally.
 
