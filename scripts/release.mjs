@@ -96,6 +96,15 @@ function toUrlSafeName(fileName) {
   return fileName.replace(/[^A-Za-z0-9._-]/g, "_");
 }
 
+function insertWindowsSegment(fileName) {
+  const match = fileName.match(/^(.*?_)(\d+\.\d+\.\d+)_([^_]+)(_.*\.msi)$/i);
+  if (!match) {
+    return fileName;
+  }
+  const [, prefix, version, arch, rest] = match;
+  return `${prefix}${version}_win_${arch}${rest}`;
+}
+
 async function main() {
   run("node", ["scripts/update-version.mjs", nextVersion]);
   await validateVersions(nextVersion);
@@ -122,7 +131,8 @@ async function main() {
       .filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith(".msi"))
       .map((entry) => fs.unlink(path.join(releaseDir, entry.name)))
   );
-  const safeName = toUrlSafeName(latest.entry);
+  const renamed = insertWindowsSegment(latest.entry);
+  const safeName = toUrlSafeName(renamed);
   const releasePath = path.join(releaseDir, safeName);
   await fs.copyFile(latest.fullPath, releasePath);
   console.info(`[copied] ${releasePath}`);
